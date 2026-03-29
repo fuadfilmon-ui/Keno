@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fast Keno Live - @filimoon21</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        :root {
+            --tg-theme-bg-color: #121212;
+            --primary-gold: #f39c12;
+            --success-green: #27ae60;
+            --danger-red: #e74c3c;
+            --card-bg: #1e1e1e;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--tg-theme-bg-color);
+            color: white;
+            margin: 0; padding: 15px; text-align: center;
+            overflow-x: hidden;
+        }
+
+        /* Top Balance Card */
+        .header-card {
+            background: linear-gradient(135deg, #2c3e50, #000);
+            padding: 15px; border-radius: 15px; margin-bottom: 10px;
+            border: 1px solid var(--primary-gold);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+        }
+        .balance-label { font-size: 12px; opacity: 0.8; letter-spacing: 1px; }
+        .balance-value { font-size: 28px; font-weight: bold; color: var(--primary-gold); margin: 5px 0; }
+        .bonus-tag { background: var(--success-green); font-size: 11px; padding: 3px 10px; border-radius: 20px; }
+
+        /* Live Draw Display */
+        .draw-section {
+            background: var(--card-bg); border-radius: 15px; padding: 15px;
+            margin-bottom: 15px; border: 1px solid #333;
+        }
+        .current-num-display {
+            font-size: 60px; font-weight: 900; color: var(--primary-gold);
+            height: 70px; line-height: 70px; text-shadow: 0 0 15px rgba(243, 156, 18, 0.5);
+        }
+        .draw-history {
+            display: flex; flex-wrap: wrap; justify-content: center;
+            gap: 4px; margin-top: 10px; min-height: 40px;
+        }
+        .ball {
+            width: 28px; height: 28px; background: #333; border-radius: 50%;
+            font-size: 11px; display: flex; align-items: center; justify-content: center;
+            border: 1px solid #444; animation: popIn 0.3s ease-out;
+        }
+        @keyframes popIn { 0% { transform: scale(0); } 100% { transform: scale(1); } }
+
+        /* Betting Controls */
+        .controls {
+            display: flex; justify-content: space-between; align-items: center;
+            background: var(--card-bg); padding: 10px; border-radius: 10px; margin-bottom: 15px;
+        }
+        .bet-input-wrapper input {
+            background: #000; border: 1px solid #444; color: var(--primary-gold);
+            padding: 8px; border-radius: 5px; width: 80px; text-align: center; font-size: 16px; font-weight: bold;
+        }
+
+        /* Grid Layout */
+        .keno-grid {
+            display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px;
+            background: #000; padding: 8px; border-radius: 10px; margin-bottom: 15px;
+        }
+        .number {
+            background: #2c3e50; padding: 10px 0; font-size: 12px;
+            border-radius: 5px; cursor: pointer; transition: 0.2s;
+        }
+        .number.selected { background: var(--primary-gold); color: black; font-weight: bold; box-shadow: 0 0 8px var(--primary-gold); }
+        .number.winner { background: var(--success-green) !important; color: white; transform: scale(1.05); }
+
+        /* Action Buttons */
+        .btn {
+            padding: 15px; border: none; border-radius: 12px;
+            font-weight: bold; cursor: pointer; width: 100%; margin-top: 8px;
+            font-size: 16px; transition: 0.3s;
+        }
+        .play-btn { background: var(--primary-gold); color: black; box-shadow: 0 4px 10px rgba(243, 156, 18, 0.3); }
+        .deposit-btn { background: var(--success-green); color: white; margin-top: 15px; }
+        .withdraw-btn { background: var(--danger-red); color: white; }
+
+        .info-box {
+            background: #222; padding: 15px; border-radius: 10px; margin-top: 10px;
+            display: none; text-align: left; font-size: 13px; line-height: 1.5; border-left: 4px solid var(--primary-gold);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header-card">
+        <div class="balance-label">ጠቅላላ ባላንስ</div>
+        <div class="balance-value"><span id="balanceDisplay">50.00</span> ETB</div>
+        <span class="bonus-tag">🎁 50 ብር ስጦታ ተጨምሯል</span>
+    </div>
+
+    <div class="draw-section">
+        <div id="currentNum" class="current-num-display">--</div>
+        <div id="drawHistory" class="draw-history"></div>
+    </div>
+
+    <div class="controls">
+        <div style="font-size: 13px;">ውርርድ (ዝቅተኛ 10)</div>
+        <div class="bet-input-wrapper">
+            <input type="number" id="betInput" value="10" min="10" step="10">
+        </div>
+    </div>
+
+    <div class="keno-grid" id="kenoGrid"></div>
+
+    <button id="playBtn" class="btn play-btn" onclick="startLiveDraw()">🎰 እጣ አውጣ (Live Draw)</button>
+
+    <button class="btn deposit-btn" onclick="toggleElement('depPanel')">💰 ገንዘብ አስገባ (Deposit)</button>
+    <div id="depPanel" class="info-box">
+        <b>እንዴት መሙላት ይቻላል?</b><br>
+        1. በቴሌ ብር <b>0998012433</b> ይላኩ።<br>
+        2. ስክሪንሹቱን ለ <a href="https://t.me/filimoon21" style="color:var(--primary-gold)">@filimoon21</a> ይላኩ።<br>
+        <i>* በ 5 ደቂቃ ውስጥ ባላንስዎ ይሞላል።</i>
+    </div>
+
+    <button class="btn withdraw-btn" onclick="requestWithdraw()">💸 ገንዘብ አውጣ (Withdraw)</button>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+
+        let balance = 50.00;
+        let selectedNumbers = new Set();
+        const grid = document.getElementById('kenoGrid');
+
+        // 80 ቁጥሮችን መፍጠር
+        for (let i = 1; i <= 80; i++) {
+            const div = document.createElement('div');
+            div.className = 'number';
+            div.id = 'n-' + i;
+            div.innerText = i;
+            div.onclick = () => {
+                if (selectedNumbers.has(i)) {
+                    selectedNumbers.delete(i);
+                    div.classList.remove('selected');
+                } else if (selectedNumbers.size < 10) {
+                    selectedNumbers.add(i);
+                    div.classList.add('selected');
+                } else {
+                    tg.showAlert("ቢበዛ 10 ቁጥር ብቻ መምረጥ ይችላሉ!");
+                }
+            };
+            grid.appendChild(div);
+        }
+
+        async function startLiveDraw() {
+            let bet = parseFloat(document.getElementById('betInput').value);
+            
+            if (selectedNumbers.size === 0) return tg.showAlert("እባክዎ መጀመሪያ ቁጥሮችን ይምረጡ!");
+            if (bet < 10) return tg.showAlert("ዝቅተኛ ውርርድ 10 ብር ነው!");
+            if (balance < bet) return tg.showAlert("ለጨዋታው በቂ ባላንስ የለዎትም!");
+
+            // Lock UI and Start
+            balance -= bet;
+            updateUI();
+            document.getElementById('playBtn').disabled = true;
+            document.getElementById('drawHistory').innerHTML = "";
+            document.querySelectorAll('.winner').forEach(el => el.classList.remove('winner'));
+
+            // 20 አሸናፊ ቁጥሮችን መምረጥ
+            let winners = [];
+            while(winners.length < 20) {
+                let r = Math.floor(Math.random() * 80) + 1;
+                if(!winners.includes(r)) winners.push(r);
+            }
+
+            // Sequential Draw Animation (የተከታታይ መጥሪያ አኒሜሽን)
+            for (let i = 0; i < winners.length; i++) {
+                let num = winners[i];
+                document.getElementById('currentNum').innerText = num;
+                
+                let ball = document.createElement('div');
+                ball.className = 'ball';
+                ball.innerText = num;
+                document.getElementById('drawHistory').appendChild(ball);
+
+                document.getElementById('n-' + num).classList.add('winner');
+                await new Promise(r => setTimeout(r, 700)); 
+            }
+
+            calculateResults(winners, bet);
+            document.getElementById('playBtn').disabled = false;
+        }
+
+        function calculateResults(winners, bet) {
+            let matches = 0;
+            selectedNumbers.forEach(n => { if(winners.includes(n)) matches++; });
+
+            let winMultiplier = 0;
+            if (matches >= 10) winMultiplier = 20;
+            else if (matches >= 5) winMultiplier = 10;
+            else if (matches >= 2) winMultiplier = 2;
+
+            if (winMultiplier > 0) {
+                let won = bet * winMultiplier;
+                balance += won;
+                updateUI();
+                tg.showAlert(`እንኳን ደስ አለዎት! ${matches} ቁጥር ገጥሞልዎታል። ${won} ብር አሸንፈዋል! (${winMultiplier}x)`);
+            } else {
+                tg.showAlert(`በዚህ ዙር ${matches} ቁጥር ብቻ ነው የገጠመው። አልደረሰዎትም!`);
+            }
+        }
+
+        function updateUI() {
+            document.getElementById('balanceDisplay').innerText = balance.toFixed(2);
+        }
+
+        function toggleElement(id) {
+            const el = document.getElementById(id);
+            el.style.display = el.style.display === 'block' ? 'none' : 'block';
+        }
+
+        function requestWithdraw() {
+            if (balance < 100) {
+                tg.showAlert("ገንዘብ ለማውጣት ቢያንስ 100 ብር ሊኖርዎት ይገባል!");
+            } else {
+                tg.showConfirm(`ባላንስዎ ${balance.toFixed(2)} ETB ነው። የገንዘብ ማውጫ ጥያቄ ለ @filimoon21 ይላክ?`, (ok) => {
+                    if (ok) {
+                        tg.showAlert("ጥያቄዎ ለ @filimoon21 ተልኳል።");
+                    }
+                });
+            }
+        }
+    </script>
+</body>
+</html>
